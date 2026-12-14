@@ -1669,6 +1669,12 @@ class VideoCompose(BaseTool):
         output_path = Path(inputs.get("output_path", "renders/output.mp4"))
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
+        project_root = (
+            output_path.parent.parent
+            if output_path.parent.name == "renders"
+            else Path.cwd()
+        )
+
         # Build asset lookup: id -> asset info
         asset_lookup = {a["id"]: a for a in asset_manifest.get("assets", [])}
 
@@ -1682,7 +1688,10 @@ class VideoCompose(BaseTool):
             source_id = cut.get("source", "")
             resolved_cut = dict(cut)
             if source_id in asset_lookup:
-                resolved_cut["source"] = asset_lookup[source_id]["path"]
+                asset_path = Path(asset_lookup[source_id]["path"])
+                resolved_cut["source"] = str(
+                    asset_path if asset_path.is_absolute() else project_root / asset_path
+                )
             resolved_cuts.append(resolved_cut)
 
         # --- Pre-compose validation gate ---

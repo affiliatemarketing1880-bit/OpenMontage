@@ -111,6 +111,56 @@ def test_high_level_render_forwards_timeout_to_remotion(tool, tmp_path, monkeypa
     assert captured.get("remotion_timeout_ms") == 120000
 
 
+def test_high_level_render_resolves_project_relative_asset_paths(
+    tool, tmp_path, monkeypatch
+):
+    project_root = tmp_path / "projects" / "first-documentary"
+    source = project_root / "assets" / "video" / "clip.mp4"
+    source.parent.mkdir(parents=True)
+    source.touch()
+
+    captured = {}
+    monkeypatch.setattr(tool, "_pre_compose_validation", lambda *a, **k: None)
+    monkeypatch.setattr(tool, "_needs_remotion", lambda *a, **k: True)
+
+    def fake_remotion_render(inputs):
+        captured["source"] = inputs["edit_decisions"]["cuts"][0]["source"]
+        from tools.base_tool import ToolResult
+
+        return ToolResult(success=True, data={}, artifacts=[])
+
+    monkeypatch.setattr(tool, "_remotion_render", fake_remotion_render)
+    monkeypatch.setattr(tool, "_run_final_review", lambda *a, **k: {})
+
+    tool._render(
+        {
+            "edit_decisions": {
+                "render_runtime": "remotion",
+                "renderer_family": "explainer-data",
+                "cuts": [
+                    {
+                        "id": "c1",
+                        "source": "a1",
+                        "in_seconds": 0,
+                        "out_seconds": 2,
+                    }
+                ],
+            },
+            "asset_manifest": {
+                "assets": [
+                    {
+                        "id": "a1",
+                        "path": "assets/video/clip.mp4",
+                    }
+                ]
+            },
+            "output_path": str(project_root / "renders" / "out.mp4"),
+        }
+    )
+
+    assert captured["source"] == str(source)
+
+
 def test_no_timeout_flag_when_not_requested(tool, tmp_path, monkeypatch):
     seen = {}
 
